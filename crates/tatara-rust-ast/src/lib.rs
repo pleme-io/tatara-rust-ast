@@ -29,7 +29,7 @@ pub mod traits;
 pub use cargo::render_proc_macro_cargo_toml;
 pub use cargo_manifest::{CargoManifest, Dep, DetailedDep, Lib, Package};
 pub use error::AstError;
-pub use item::{File, InnerAttr, Item, StructField, Variant, Visibility};
+pub use item::{File, Inline, InnerAttr, Item, StructField, Variant, Visibility};
 pub use scaffold::{CrateScaffold, FileEntry};
 pub use traits::{CompileToCrate, FromSyn, ToRustTokens};
 

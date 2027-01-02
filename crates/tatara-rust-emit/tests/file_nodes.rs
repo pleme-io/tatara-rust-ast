@@ -4,8 +4,8 @@
 //! here, and the strings below pin what a reader sees.
 
 use tatara_rust_ast::{
-    BinOp, Block, Expr, File, Fn, FnParam, FnSig, Generics, Ident, InnerAttr, IntSuffix, Item,
-    Stmt, TypeRef, Visibility,
+    BinOp, Block, Expr, File, Fn, FnParam, FnSig, Generics, Ident, Inline, InnerAttr, IntSuffix,
+    Item, Stmt, TypeRef, Visibility,
 };
 use tatara_rust_emit::emit_file;
 
@@ -23,6 +23,7 @@ fn path(s: &str) -> Expr {
 fn a_no_std_file_with_a_loop_renders_and_reparses() {
     let count = Item::Fn {
         vis: Visibility::Pub,
+        inline: None,
         item: Fn {
             sig: FnSig {
                 name: id("count"),
@@ -104,7 +105,10 @@ fn a_no_std_file_with_a_loop_renders_and_reparses() {
         ],
     };
     let out = emit_file(&file).expect("renders to a file syn accepts");
-    assert!(out.starts_with("#![no_std]\n#![forbid(unsafe_code)]\n"), "{out}");
+    assert!(
+        out.starts_with("#![no_std]\n#![forbid(unsafe_code)]\n"),
+        "{out}"
+    );
     assert!(out.contains("const UART: usize = 268435456;"), "{out}");
     assert!(out.contains("pub fn count(n: u32) -> u32 {"), "{out}");
     assert!(out.contains("let mut i: u32 = 0u32;"), "{out}");
@@ -122,4 +126,55 @@ fn a_no_std_file_with_a_loop_renders_and_reparses() {
 fn an_unknown_node_kind_is_refused_at_the_border() {
     let bad = r#"{"items":[{"kind":"fn","item":{"sig":{"name":"f"},"body":{"stmts":[{"kind":"tail","expr":{"kind":"goto","label":"x"}}]}}}]}"#;
     assert!(serde_json::from_str::<File>(bad).is_err());
+}
+
+fn emitted(inline: Option<Inline>) -> String {
+    let item = Item::Fn {
+        vis: Visibility::Private,
+        inline,
+        item: Fn {
+            sig: FnSig {
+                name: id("one"),
+                generics: Generics::default(),
+                params: vec![],
+                return_type: None,
+            },
+            body: Block { stmts: vec![] },
+        },
+    };
+    emit_file(&File {
+        attrs: vec![],
+        items: vec![item],
+    })
+    .expect("emits")
+}
+
+#[test]
+fn a_function_says_what_it_asks_of_the_inliner() {
+    assert_eq!(emitted(None).trim(), "fn one() {}");
+    assert_eq!(
+        emitted(Some(Inline::Always)).trim(),
+        "#[inline(always)]\nfn one() {}"
+    );
+    assert_eq!(
+        emitted(Some(Inline::Never)).trim(),
+        "#[inline(never)]\nfn one() {}"
+    );
+    assert_eq!(emitted(Some(Inline::Hint)).trim(), "#[inline]\nfn one() {}");
+}
+
+#[test]
+fn a_function_written_before_inline_was_a_field_still_reads() {
+    let old = r#"{"kind":"fn","vis":"pub","item":{"sig":{"name":"f"},"body":{"stmts":[]}}}"#;
+    let item: Item = serde_json::from_str(old).expect("reads");
+    assert!(matches!(item, Item::Fn { inline: None, .. }));
+    let new = old.replace(r#""item""#, r#""inline":"always","item""#);
+    let item: Item = serde_json::from_str(&new).expect("reads");
+    assert!(matches!(
+        item,
+        Item::Fn {
+            inline: Some(Inline::Always),
+            ..
+        }
+    ));
 }

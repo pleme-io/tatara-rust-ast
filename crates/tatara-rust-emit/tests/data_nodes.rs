@@ -97,6 +97,7 @@ fn shapes() -> File {
     };
     let area = Item::Fn {
         vis: Visibility::Pub,
+        inline: None,
         item: Fn {
             sig: FnSig {
                 name: id("area"),
@@ -182,6 +183,7 @@ fn shapes() -> File {
     };
     let sum = Item::Fn {
         vis: Visibility::Pub,
+        inline: None,
         item: Fn {
             sig: FnSig {
                 name: id("sum"),

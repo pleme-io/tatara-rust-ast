@@ -52,14 +52,38 @@ impl ToRustTokens for Visibility {
     }
 }
 
+/// What a function asks of the inliner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Inline {
+    /// `#[inline]`.
+    Hint,
+    /// `#[inline(always)]`.
+    Always,
+    /// `#[inline(never)]`.
+    Never,
+}
+
+impl ToRustTokens for Inline {
+    fn to_rust_tokens(&self) -> TokenStream {
+        match self {
+            Self::Hint => quote!(#[inline]),
+            Self::Always => quote!(#[inline(always)]),
+            Self::Never => quote!(#[inline(never)]),
+        }
+    }
+}
+
 /// A module-level item.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Item {
-    /// `[vis] fn …`.
+    /// `[#[inline…]] [vis] fn …`.
     Fn {
         #[serde(default)]
         vis: Visibility,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        inline: Option<Inline>,
         item: Fn,
     },
     /// `use a::b;`.
@@ -153,9 +177,10 @@ fn derive_tokens(derives: &[Ident]) -> TokenStream {
 impl ToRustTokens for Item {
     fn to_rust_tokens(&self) -> TokenStream {
         match self {
-            Self::Fn { vis, item } => {
+            Self::Fn { vis, inline, item } => {
                 let (v, f) = (vis.to_rust_tokens(), item.to_rust_tokens());
-                quote!(#v #f)
+                let i = inline.iter().map(ToRustTokens::to_rust_tokens);
+                quote!(#(#i)* #v #f)
             }
             Self::Use { item } => item.to_rust_tokens(),
             Self::Const {
