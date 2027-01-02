@@ -545,6 +545,7 @@ dependencies = [
  "prettyplease",
  "proc-macro2",
  "quote",
+ "serde",
  "serde_json",
  "syn",
  "tatara-rust-ast",

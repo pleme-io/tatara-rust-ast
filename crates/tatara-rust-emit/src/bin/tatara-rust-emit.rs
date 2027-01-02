@@ -10,16 +10,19 @@
 use std::io::{Read, Write};
 use std::process::ExitCode;
 
-use tatara_rust_ast::File;
-use tatara_rust_emit::emit_file;
+use tatara_rust_emit::{emit_file, read_file, with_deep_stack};
 
 fn main() -> ExitCode {
+    with_deep_stack(render)
+}
+
+fn render() -> ExitCode {
     let mut input = String::new();
     if let Err(e) = std::io::stdin().read_to_string(&mut input) {
         eprintln!("tatara-rust-emit: cannot read stdin: {e}");
         return ExitCode::FAILURE;
     }
-    let file: File = match serde_json::from_str(&input) {
+    let file = match read_file(&input) {
         Ok(f) => f,
         Err(e) => {
             eprintln!("tatara-rust-emit: not a typed Rust file: {e}");
