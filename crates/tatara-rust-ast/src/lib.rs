@@ -286,6 +286,8 @@ pub enum Expr {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         suffix: Option<IntSuffix>,
     },
+    /// An array of these values: `[a, b]`, its length the number of them.
+    Array { elems: Vec<Expr> },
     /// A field of a value: `base.field`.
     Field { base: Box<Expr>, field: Ident },
     /// A struct or struct-variant literal: `Shape::Circle { r: e }`.
@@ -629,6 +631,10 @@ impl ToRustTokens for Expr {
             Self::SignedInt { value, suffix } => {
                 let lit = int_literal(value.unsigned_abs(), *suffix);
                 if *value < 0 { quote!((-#lit)) } else { lit }
+            }
+            Self::Array { elems } => {
+                let e = elems.iter().map(ToRustTokens::to_rust_tokens);
+                quote!([#(#e),*])
             }
             Self::Field { base, field } => {
                 let (b, f) = (base.to_rust_tokens(), field.to_rust_tokens());

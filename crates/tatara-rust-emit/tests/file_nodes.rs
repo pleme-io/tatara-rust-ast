@@ -178,3 +178,12 @@ fn a_function_written_before_inline_was_a_field_still_reads() {
         }
     ));
 }
+
+#[test]
+fn a_constant_table_is_a_reference_to_an_array_of_its_values() {
+    let doc = r#"{"items":[{"kind":"const","name":"T","ty":{"ident":"Place","generics":[{"ident":"i64"}],"reference":{"kind":"shared"}},"value":{"kind":"ref","expr":{"kind":"array","elems":[{"kind":"signed-int","value":-1,"suffix":"i64"},{"kind":"int","value":2,"suffix":"i64"}]}}},{"kind":"const","name":"E","ty":{"ident":"Place","generics":[{"ident":"i64"}],"reference":{"kind":"shared"}},"value":{"kind":"ref","expr":{"kind":"array","elems":[]}}}]}"#;
+    let file = serde_json::from_str::<File>(doc).expect("a file of nodes");
+    let out = emit_file(&file).expect("renders to a file syn accepts");
+    assert!(out.contains("const T: &Place<i64> = (&[(-1i64), 2i64]);"), "{out}");
+    assert!(out.contains("const E: &Place<i64> = (&[]);"), "{out}");
+}
