@@ -9,7 +9,7 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use serde::{Deserialize, Serialize};
 
-use crate::{Expr, Fn, Ident, ToRustTokens, TypeRef, UseStmt};
+use crate::{Expr, Fn, Generics, Ident, ToRustTokens, TypeRef, UseStmt};
 
 /// `#![path]` or `#![path(arg, arg)]`, e.g. `#![no_std]`,
 /// `#![forbid(unsafe_code)]`.
@@ -96,11 +96,14 @@ pub enum Item {
         ty: TypeRef,
         value: Expr,
     },
-    /// `#[derive(…)] [vis] struct Name { field: T, … }` (0.1.11).
+    /// `#[derive(…)] [vis] struct Name<…> { field: T, … }` (0.1.11;
+    /// its parameters 0.1.13).
     Struct {
         #[serde(default)]
         vis: Visibility,
         name: Ident,
+        #[serde(default, skip_serializing_if = "Generics::is_empty")]
+        generics: Generics,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         derives: Vec<Ident>,
         #[serde(default)]
@@ -200,6 +203,7 @@ impl ToRustTokens for Item {
             Self::Struct {
                 vis,
                 name,
+                generics,
                 derives,
                 fields,
             } => {
@@ -208,8 +212,9 @@ impl ToRustTokens for Item {
                     vis.to_rust_tokens(),
                     name.to_rust_tokens(),
                 );
+                let g = generics.to_rust_tokens();
                 let f = fields.iter().map(ToRustTokens::to_rust_tokens);
-                quote!(#d #v struct #n { #(#f),* })
+                quote!(#d #v struct #n #g { #(#f),* })
             }
             Self::Enum {
                 vis,

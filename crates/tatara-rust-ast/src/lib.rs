@@ -164,6 +164,10 @@ pub struct TypeParam {
     pub name: Ident,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bounds: Vec<TypeRef>,
+    /// `T = U`: the type meant where none is given. Only an item that is
+    /// a type may have one; rustc refuses it on a function.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<TypeRef>,
 }
 
 impl Generics {
@@ -197,12 +201,17 @@ impl ToRustTokens for Generics {
         });
         let tps = self.type_params.iter().map(|p| {
             let id = p.name.to_rust_tokens();
-            if p.bounds.is_empty() {
-                quote!(#id)
+            let bound = if p.bounds.is_empty() {
+                quote!()
             } else {
                 let bs = p.bounds.iter().map(ToRustTokens::to_rust_tokens);
-                quote!(#id: #(#bs)+*)
-            }
+                quote!(: #(#bs)+*)
+            };
+            let meant = p.default.as_ref().map_or_else(TokenStream::new, |d| {
+                let d = d.to_rust_tokens();
+                quote!(= #d)
+            });
+            quote!(#id #bound #meant)
         });
         quote!(< #(#lts,)* #(#tps),* >)
     }

@@ -6,7 +6,7 @@
 
 use tatara_rust_ast::{
     Arm, BinOp, Block, Expr, FieldInit, FieldPat, File, Fn, FnParam, FnSig, Generics, Ident,
-    IntSuffix, Item, Pattern, RefKind, Stmt, StructField, TypeRef, Variant, Visibility,
+    IntSuffix, Item, Pattern, RefKind, Stmt, StructField, TypeParam, TypeRef, Variant, Visibility,
 };
 use tatara_rust_emit::emit_file;
 
@@ -92,8 +92,27 @@ fn shapes() -> File {
     let pair = Item::Struct {
         vis: Visibility::Pub,
         name: id("Pair"),
+        generics: Generics::default(),
         derives: vec![id("Clone"), id("Debug")],
         fields: vec![field("a"), field("b")],
+    };
+    let held = Item::Struct {
+        vis: Visibility::Pub,
+        name: id("Held"),
+        generics: Generics {
+            type_params: vec![TypeParam {
+                name: id("L"),
+                bounds: vec![TypeRef::simple("Clone")],
+                default: Some(TypeRef::simple("Pair")),
+            }],
+            lifetimes: vec![],
+        },
+        derives: vec![],
+        fields: vec![StructField {
+            vis: Visibility::Pub,
+            name: id("at"),
+            ty: TypeRef::simple("L"),
+        }],
     };
     let area = Item::Fn {
         vis: Visibility::Pub,
@@ -248,7 +267,7 @@ fn shapes() -> File {
     };
     File {
         attrs: vec![],
-        items: vec![shape, pair, area, sum],
+        items: vec![shape, pair, held, area, sum],
     }
 }
 
@@ -264,6 +283,7 @@ fn records_variants_and_a_match_render_and_reparse() {
     assert!(out.contains("Boxed(Box<Pair>),"), "{out}");
     assert!(out.contains("Shape::Boxed(_) => 0i64,"), "{out}");
     assert!(out.contains("pub struct Pair {"), "{out}");
+    assert!(out.contains("pub struct Held<L: Clone = Pair> {"), "{out}");
     assert!(
         out.contains("Shape::Empty => (-9223372036854775808i64),"),
         "{out}"
